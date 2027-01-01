@@ -33,7 +33,7 @@ static int g_marginLeft = 14;
 static int g_marginTop = 14;
 static int g_marginRight = 14;
 static int g_marginBottom = 14;
-static int g_arrowBelow = 0;                              // 0 = flecha arriba, 1 = flecha abajo
+static int g_arrowMode = 0;                               // 0 = flecha arriba, 1 = flecha abajo, 2 = sin flecha
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID)
 {
@@ -64,23 +64,23 @@ static std::wstring ToWide(LPCSTR value)
     return result;
 }
 
-static void AddBalloon(GraphicsPath& path, REAL w, REAL h, REAL r, bool below)
+static void AddBalloon(GraphicsPath& path, REAL w, REAL h, REAL r, int mode)
 {
     const REAL d = r * 2.0f;
-    const REAL top = below ? 0.0f : static_cast<REAL>(ARROW_H);
-    const REAL bottom = below ? h - ARROW_H : h;
+    const REAL top = mode == 0 ? static_cast<REAL>(ARROW_H) : 0.0f;
+    const REAL bottom = mode == 1 ? h - ARROW_H : h;
     const REAL ax = static_cast<REAL>(ARROW_X);
     const REAL mid = ax + ARROW_W / 2.0f;
 
     path.AddArc(0.0f, top, d, d, 180.0f, 90.0f);
-    if (!below)
+    if (mode == 0)
     {
         path.AddLine(ax, top, mid, 0.0f);
         path.AddLine(mid, 0.0f, ax + ARROW_W, top);
     }
     path.AddArc(w - d, top, d, d, 270.0f, 90.0f);
     path.AddArc(w - d, bottom - d, d, d, 0.0f, 90.0f);
-    if (below)
+    if (mode == 1)
     {
         path.AddLine(ax + ARROW_W, bottom, mid, h);
         path.AddLine(mid, h, ax, bottom);
@@ -195,7 +195,7 @@ static void DrawBalloon(HDC screen, int x, int y, COLORREF backColor, COLORREF f
     // Sin sombra: el contorno ocupa toda la ventana (-1 para que el borde no se recorte)
     GraphicsPath bodyPath;
     AddBalloon(bodyPath, static_cast<REAL>(g_width - 1),
-        static_cast<REAL>(g_height - 1), CORNER_RADIUS, g_arrowBelow != 0);
+        static_cast<REAL>(g_height - 1), CORNER_RADIUS, g_arrowMode);
 
     SolidBrush background(Color(255, GetRValue(backColor), GetGValue(backColor), GetBValue(backColor)));
     SolidBrush foreground(Color(255, GetRValue(foreColor), GetGValue(foreColor), GetBValue(foreColor)));
@@ -214,7 +214,7 @@ static void DrawBalloon(HDC screen, int x, int y, COLORREF backColor, COLORREF f
 
     RectF textRect(
         static_cast<REAL>(g_marginLeft),
-        static_cast<REAL>((g_arrowBelow ? 0 : ARROW_H) + g_marginTop),
+        static_cast<REAL>((g_arrowMode == 0 ? ARROW_H : 0) + g_marginTop),
         static_cast<REAL>(g_width - g_marginLeft - g_marginRight),
         static_cast<REAL>(BODY_HEIGHT));
 
@@ -380,7 +380,7 @@ extern "C" __declspec(dllexport) int WINAPI BM_ShowEx(
     const int bodyWidth = std::max(80, std::min(desiredBodyWidth, maxBodyWidth));
 
     g_width = bodyWidth;
-    g_height = ARROW_H + BODY_HEIGHT + g_marginTop + g_marginBottom;
+    g_height = (g_arrowMode == 2 ? 0 : ARROW_H) + BODY_HEIGHT + g_marginTop + g_marginBottom;
     g_toolTipActive = desiredBodyWidth > maxBodyWidth;
 
     COLORREF foreColor = ContrastColor(backColor);
@@ -388,7 +388,7 @@ extern "C" __declspec(dllexport) int WINAPI BM_ShowEx(
 
     POINT pt = { x, y };
     if (owner && IsWindow(owner)) ClientToScreen(owner, &pt);
-    if (g_arrowBelow) pt.y -= g_height;                                   // (x, y) sigue marcando la punta
+    if (g_arrowMode == 1) pt.y -= g_height;                                   // (x, y) sigue marcando la punta
 
     HDC screen = GetDC(nullptr);
     DrawBalloon(screen, pt.x, pt.y, backColor, foreColor, borderColor);
@@ -434,9 +434,9 @@ extern "C" __declspec(dllexport) int WINAPI BM_ShowEx(
     return 1;
 }
 
-extern "C" __declspec(dllexport) int WINAPI BM_SetArrow(int below)
+extern "C" __declspec(dllexport) int WINAPI BM_SetArrow(int mode)
 {
-    g_arrowBelow = below ? 1 : 0;
+    g_arrowMode = (mode == 1 || mode == 2) ? mode : 0;
     return 1;
 }
 
@@ -472,5 +472,5 @@ extern "C" __declspec(dllexport) int WINAPI BM_IsVisible()
 
 extern "C" __declspec(dllexport) int WINAPI BM_Version()
 {
-    return 103;                                                       // CAMBIO: flecha arriba/abajo y margenes
+    return 104;                                                       // CAMBIO: opcion sin flecha
 }
